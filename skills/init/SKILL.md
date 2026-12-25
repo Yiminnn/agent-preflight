@@ -1,0 +1,17 @@
+---
+name: init
+description: Create or update preflight.json, the rules file for the preflight plugin.
+disable-model-invocation: true
+---
+
+Set up `preflight.json` at the project root with the user.
+
+1. Read the project's instructions and run scripts to find: the command that launches a batch or job, the models that should be used, the directories runs should write to, and the script that scores results.
+2. Propose a value for each rule below, say where it came from, and ask the user to confirm or correct. Leave out any rule they do not want. Never invent a cap or a model.
+   - `budgets`: `pattern` is a Python regular expression matching the launch command, with a named group `(?P<n>[0-9]+)` around the job count if the command has one. Add `pilot` (largest size allowed before a pilot succeeds), `cap` and `seconds`.
+   - `models`: exact names. `configs`: JSON files that also name a model.
+   - `writes`: allowed directories, relative or absolute. `deny_commands`: regular expressions. `deny_hosts`: host names.
+   - `scorer`: `file`, plus two exact commands. `good` scores a known-correct answer and must print `true`. `bad` scores a known-wrong answer and must print `false`.
+3. Set `"mode": "warn"` unless the user asks for `"block"`.
+4. Mention that `failure` and `protected`/`test` exist but raise many false alarms, and add them only on request.
+5. Write the file, then run `python3 "${CLAUDE_PLUGIN_ROOT}/hook.py" --check preflight.json` and fix anything it reports.

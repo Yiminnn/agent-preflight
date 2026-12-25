@@ -1,0 +1,13 @@
+{
+  "name": "agent-preflight",
+  "owner": {
+    "name": "Yiminnn"
+  },
+  "plugins": [
+    {
+      "name": "preflight",
+      "source": "./",
+      "description": "Budget, model, path and scorer checks before an agent scales up."
+    }
+  ]
+}

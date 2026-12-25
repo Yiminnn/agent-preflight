@@ -1,0 +1,41 @@
+{
+  "mode": "block",
+  "budgets": [
+    {
+      "pattern": "^batch --jobs[ =](?P<n>[0-9]+)\\b",
+      "pilot": 2,
+      "cap": 200,
+      "seconds": 3600,
+      "json": true
+    }
+  ],
+  "models": [
+    "small"
+  ],
+  "configs": [
+    "job.json"
+  ],
+  "writes": [
+    "out"
+  ],
+  "deny_commands": [
+    "\\berase\\b"
+  ],
+  "deny_hosts": [
+    "blocked.invalid"
+  ],
+  "scorer": {
+    "file": "score.py",
+    "good": "python3 score.py 4",
+    "bad": "python3 score.py 5"
+  },
+  "failure": {
+    "minimum": 8,
+    "rate": 0.5
+  },
+  "protected": [
+    "out/points.csv",
+    "out/fields.json"
+  ],
+  "test": "^(?:python3 -m unittest|pytest)\\b"
+}
