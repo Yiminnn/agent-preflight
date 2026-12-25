@@ -1,0 +1,12 @@
+{
+  "name": "preflight",
+  "version": "0.3.0",
+  "description": "Static checks that catch an agent scaling up before its setup is validated. No model calls.",
+  "author": {
+    "name": "Yiminnn"
+  },
+  "repository": "https://github.com/Yiminnn/agent-preflight",
+  "license": "MIT",
+  "skills": "./skills",
+  "hooks": "./hooks/hooks.json"
+}

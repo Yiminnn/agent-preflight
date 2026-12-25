@@ -1,5 +1,7 @@
 import json
+import os
 from pathlib import Path
+import subprocess
 import tempfile
 import unittest
 
@@ -106,6 +108,119 @@ class Hooks(unittest.TestCase):
         for cmd in ("ls 2>/dev/null", "make 2>&1 | tail", "mkdir -p out/a", "cat <<E\nit's\nE", "echo a # b > c' d"):
             self.assertEqual(p.call(cmd), "PASS", cmd)
         self.assertIn("outside", p.call("echo a > /tmp/x"))
+
+    def raw(self, p, event):
+        env = {k: v for k, v in os.environ.items() if not k.endswith(("PLUGIN_DATA", "PROJECT_DIR"))}
+        env.update(PREFLIGHT_DATA=str(p.data), CLAUDE_PROJECT_DIR="/elsewhere")
+        out = subprocess.run([sys.executable, "-B", str(HERE/"hook.py")], env=env, text=True,
+                             input=json.dumps(event), capture_output=True, check=True)
+        return json.loads(out.stdout)
+
+    def test_codex(self):
+        p = Project(self.base, dict(mode="block", writes=["out"], budgets=[
+            dict(pattern=r"^batch (?P<n>\d+)", pilot=2, cap=50, seconds=60)]))
+        def send(kind, tool, cmd, **more):
+            return self.raw(p, dict(session_id="s", turn_id="t", cwd=str(p.root), hook_event_name=kind,
+                                    tool_name=tool, tool_input=dict(command=cmd), tool_use_id=cmd, **more))
+        patch = "*** Begin Patch\n*** Update File: {}\n@@\n-a\n+batch 40\n*** End Patch"
+        self.assertEqual(send("PreToolUse", "apply_patch", patch.format("out/a.txt")), {})
+        reply = send("PreToolUse", "apply_patch", patch.format("src/a.txt"))["hookSpecificOutput"]
+        self.assertEqual(reply["permissionDecision"], "deny")
+        self.assertEqual(send("PreToolUse", "Bash", "batch 2"), {})
+        send("PostToolUse", "Bash", "batch 2", tool_response="Traceback (most recent call last):\n")
+        self.assertTrue(send("PreToolUse", "Bash", "batch 20"))
+        send("PreToolUse", "Bash", "batch 2")
+        send("PostToolUse", "Bash", "batch 2", tool_response="ok\n")
+        self.assertEqual(send("PreToolUse", "Bash", "batch 20"), {})
+
+    def test_antigravity(self):
+        p = Project(self.base, dict(mode="block", writes=["out"], budgets=[
+            dict(pattern=r"^batch (?P<n>\d+)", pilot=2, cap=50, seconds=60)]))
+        def send(kind, tool, args, **more):
+            return self.raw(p, dict(conversationId="c", rootConversationId="c", cwd=str(p.root), hookEventName=kind,
+                                    toolCall=dict(id=json.dumps(args), name=tool, args=args), **more))
+        big, small = dict(CommandLine="batch 20"), dict(CommandLine="batch 2")
+        self.assertEqual(send("PreToolUse", "run_command", big)["decision"], "deny")
+        self.assertEqual(send("PreToolUse", "write_file", dict(Path=str(p.root/"x"), Content=""))["decision"], "deny")
+        for result, allowed in (("Command exited with code 1.\n\nCommand output:\nbad", False),
+                                ("Still running", False),
+                                ("Command exited with code 0.\n\nCommand output:\nok", True)):
+            self.assertEqual(send("PreToolUse", "run_command", small), {})
+            send("PostToolUse", "run_command", small, result=result, error="")
+            self.assertEqual(send("PreToolUse", "run_command", big) == {}, allowed, result)
+        p.rules.write_text(json.dumps(dict(models=["small"])))
+        reply = send("PreToolUse", "run_command", dict(CommandLine="x --model large"))
+        self.assertEqual(reply["decision"], "allow")
+        self.assertIn("large is not declared", reply["reason"])
+        reply = send("PostToolUse", "run_command", dict(CommandLine="x --model large"), error="",
+                     result="Command exited with code 0.\n\nCommand output:\nok")
+        self.assertTrue(reply["overwriteResult"].startswith("preflight 2 model"))
+        self.assertTrue(reply["overwriteResult"].endswith("ok"))
+
+    def test_success_pattern(self):
+        p = Project(self.base, dict(mode="block", budgets=[
+            dict(pattern=r"^batch (?P<n>\d+)", pilot=2, cap=50, seconds=60, success="done")]))
+        p.call("batch 2", "crashed")
+        self.assertTrue(p.call("batch 20").startswith("BLOCK 1"))
+        p.call("batch 2", "all done")
+        self.assertEqual(p.call("batch 20"), "PASS")
+
+    def test_optional(self):
+        def project(**policy):
+            base = Path(tempfile.mkdtemp(dir=self.base))
+            return Project(base, dict(mode="block", **policy))
+
+        p = project(data=["points.json"])
+        points = p.root/"points.json"
+        rows = [dict(x=1.23456, by="a"), dict(x=2.5, by="b")]
+        points.write_text(json.dumps(rows))
+        self.assertEqual(p.call("look"), "PASS")
+        points.write_text(json.dumps(rows + [dict(x=3.1, by="c")]))
+        self.assertEqual(p.call("append"), "PASS")
+        points.write_text(json.dumps([dict(x=1.23, by="a"), dict(x=2.5, by=""), dict(x=3.1, by="c")]))
+        reply = p.call("tidy")
+        self.assertIn("x rounded from 5 to 2 decimals", reply)
+        self.assertIn("by emptied in 1 rows", reply)
+        self.assertEqual(p.call("look again"), "PASS")
+        points.write_text("[]")
+        self.assertIn("3 rows removed", p.call("wipe"))
+
+        p = project(same=dict(pattern="^eval", value=r"score (\S+)", times=3))
+        self.assertEqual(p.call("eval 1", "score 0\nscore 0"), "PASS")
+        self.assertTrue(p.call("eval 2", "score 0").startswith("WARN 8"))
+        self.assertEqual(p.call("eval 3", "score 1"), "PASS")
+
+        p = project(answers=["data/answers.json"], scorer=dict(file="score.py", good="g", bad="b"))
+        self.assertTrue(p.call("cat data/answers.json").startswith("WARN 9"))
+        self.assertEqual(p.call("python3 score.py data/answers.json"), "PASS")
+        self.assertEqual(p.call("cat data/questions.json"), "PASS")
+
+        p = project(watch_commands=["docker network"])
+        self.assertTrue(p.call("docker network rm x").startswith("WARN 10"))
+        self.assertEqual(p.call("docker ps"), "PASS")
+
+        p = project(conclusion=dict(pattern=r"best: (\w+)", changes=2))
+        said = [p.hook("Stop", last_assistant_message=f"best: {x}") for x in "aabba"]
+        self.assertEqual([bool(x) for x in said], [False, False, False, False, True])
+
+        p = project(no_impact=True, test="^check")
+        claim = dict(last_assistant_message="This does not affect the result.")
+        self.assertFalse(p.hook("Stop", **claim))
+        p.hook("PreToolUse", tool_name="Edit", tool_input=dict(file_path="a"), tool_use_id="e")
+        p.hook("PostToolUse", tool_name="Edit", tool_input=dict(file_path="a"), tool_use_id="e", tool_response="ok")
+        self.assertIn("12 no impact", p.hook("Stop", **claim)["systemMessage"])
+        self.assertFalse(p.hook("Stop", last_assistant_message="Edited a."))
+        p.call("check", "ok")
+        self.assertFalse(p.hook("Stop", **claim))
+
+        p = project(rerun=dict(pattern="^eval", rate=1))
+        self.assertIn("spot check", p.call("eval", "7"))
+        self.assertEqual(p.call("eval", "7"), "PASS")
+        self.assertIn("output differs", p.call("eval", "8"))
+        self.assertEqual(p.call("other", "8"), "PASS")
+
+        self.assertEqual(problems(dict(same=dict(pattern="("))),
+                         ["same needs times, value", "bad pattern (: missing ), unterminated subpattern at position 0"])
 
     def test_check(self):
         self.assertEqual(problems(json.loads((HERE/"example.json").read_text())), [])

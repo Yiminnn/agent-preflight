@@ -1,0 +1,141 @@
+{
+  "schema_version": 2,
+  "diagram_type": "workflow",
+  "meta": {
+    "title": "How preflight checks a tool call",
+    "quality_profile": "showcase",
+    "locale": "en",
+    "legend": {
+      "mode": "hidden"
+    }
+  },
+  "lanes": [
+    {
+      "id": "files",
+      "label": "Local log, read by the next check"
+    },
+    {
+      "id": "main",
+      "label": "Every tool call"
+    },
+    {
+      "id": "stop",
+      "label": "If evidence is missing"
+    }
+  ],
+  "mainPath": [
+    "call",
+    "check",
+    "run",
+    "record"
+  ],
+  "nodes": [
+    {
+      "id": "log",
+      "lane": "files",
+      "col": 1,
+      "type": "database",
+      "label": "Evidence so far",
+      "sublabel": "pilots, scorer tests",
+      "width": 150
+    },
+    {
+      "id": "call",
+      "lane": "main",
+      "col": 0,
+      "type": "external",
+      "label": "Tool call",
+      "sublabel": "shell or file edit",
+      "width": 140
+    },
+    {
+      "id": "check",
+      "lane": "main",
+      "col": 1,
+      "type": "security",
+      "label": "Static checks",
+      "sublabel": "rules: preflight.json",
+      "width": 150
+    },
+    {
+      "id": "run",
+      "lane": "main",
+      "col": 3,
+      "type": "backend",
+      "label": "Call runs",
+      "sublabel": "pilot or full run",
+      "width": 140
+    },
+    {
+      "id": "record",
+      "lane": "main",
+      "col": 4,
+      "type": "backend",
+      "label": "Read result",
+      "sublabel": "did it work?",
+      "width": 140
+    },
+    {
+      "id": "halt",
+      "lane": "stop",
+      "col": 1,
+      "type": "security",
+      "label": "Warn or block",
+      "sublabel": "says what is missing",
+      "width": 150
+    }
+  ],
+  "edges": [
+    {
+      "id": "e1",
+      "from": "call",
+      "to": "check",
+      "variant": "default"
+    },
+    {
+      "id": "e2",
+      "from": "check",
+      "to": "run",
+      "label": "ok",
+      "variant": "emphasis",
+      "fromSide": "right",
+      "toSide": "left",
+      "route": "straight"
+    },
+    {
+      "id": "e3",
+      "from": "run",
+      "to": "record",
+      "variant": "default"
+    },
+    {
+      "id": "e4",
+      "from": "record",
+      "to": "log",
+      "label": "save",
+      "variant": "default",
+      "role": "return",
+      "fromSide": "top",
+      "toSide": "right"
+    },
+    {
+      "id": "e5",
+      "from": "log",
+      "to": "check",
+      "variant": "default",
+      "fromSide": "bottom",
+      "toSide": "top",
+      "route": "straight"
+    },
+    {
+      "id": "e6",
+      "from": "check",
+      "to": "halt",
+      "variant": "security",
+      "role": "error",
+      "fromSide": "bottom",
+      "toSide": "top",
+      "route": "straight"
+    }
+  ]
+}

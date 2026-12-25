@@ -1,0 +1,824 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=960, initial-scale=1">
+<title>preflight demo</title>
+<style>
+  :root {
+    --bg: #FFFFFF;
+    --ink: #111111;
+    --muted: #575B5F;
+    --dim: #767B80;
+    --hairline: #D8DCE0;
+    --accent: #C62828;
+    --accent-dim: #A86464;
+    --sans: "Open Sans", "Liberation Sans", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+    --mono: "Source Code Pro", "Liberation Mono", ui-monospace, SFMono-Regular, Menlo, monospace;
+  }
+
+  * {
+    box-sizing: border-box;
+    margin: 0;
+    padding: 0;
+  }
+
+  html, body {
+    width: 960px;
+    height: 540px;
+    overflow: hidden;
+    background: var(--bg);
+    color: var(--ink);
+    font-family: var(--sans);
+    font-variant-numeric: tabular-nums;
+    -webkit-font-smoothing: antialiased;
+    text-rendering: optimizeLegibility;
+  }
+
+  .canvas {
+    position: relative;
+    width: 960px;
+    height: 540px;
+    background: var(--bg);
+    overflow: hidden;
+  }
+
+  /* Header */
+  .header {
+    position: absolute;
+    left: 48px;
+    right: 48px;
+    top: 22px;
+    height: 44px;
+    display: flex;
+    align-items: baseline;
+    border-bottom: 1px solid var(--hairline);
+  }
+
+  .title {
+    font-size: 24px;
+    font-weight: 700;
+    line-height: 1.2;
+    letter-spacing: -0.015em;
+    color: var(--ink);
+  }
+
+  /* Run log */
+  .log {
+    position: absolute;
+    left: 48px;
+    right: 48px;
+    top: 74px;
+    height: 208px;
+    border-bottom: 1px solid var(--hairline);
+  }
+
+  .log-row {
+    position: absolute;
+    left: 0;
+    right: 0;
+    height: 28px;
+    display: flex;
+    align-items: center;
+    padding-left: 16px;
+    opacity: 0;
+    white-space: nowrap;
+  }
+
+  .log-row .bar {
+    position: absolute;
+    left: 0;
+    top: 4px;
+    bottom: 4px;
+    width: 3px;
+    background: transparent;
+  }
+
+  .log-row.row-1  { top: 10px; }
+  .log-row.row-2  { top: 44px; }
+  .log-row.row-2b { top: 74px; height: 24px; }
+  .log-row.row-3  { top: 106px; }
+  .log-row.row-4  { top: 138px; }
+  .log-row.row-5  { top: 170px; }
+
+  .prompt {
+    font-family: var(--mono);
+    font-size: 17px;
+    color: var(--dim);
+    margin-right: 10px;
+    user-select: none;
+  }
+
+  .cmd {
+    font-family: var(--mono);
+    font-size: 17px;
+    font-weight: 500;
+    color: var(--ink);
+  }
+
+  .out-indent {
+    margin-left: 22px;
+    font-family: var(--mono);
+    font-size: 16px;
+    font-weight: 500;
+    color: var(--ink);
+  }
+
+  .row-status {
+    margin-left: auto;
+    display: inline-flex;
+    align-items: center;
+    gap: 7px;
+    font-family: var(--sans);
+    font-size: 16px;
+    font-weight: 600;
+    color: var(--muted);
+  }
+
+  .row-status.stop {
+    color: var(--accent);
+  }
+
+  .score-out {
+    position: absolute;
+    left: 274px;
+    display: inline-flex;
+    align-items: center;
+    gap: 10px;
+  }
+
+  .arrow-icon {
+    width: 15px;
+    height: 15px;
+    color: var(--dim);
+    flex-shrink: 0;
+  }
+
+  .mono-val {
+    font-family: var(--mono);
+    font-size: 17px;
+    font-weight: 600;
+    color: var(--ink);
+  }
+
+  .score-note {
+    position: absolute;
+    left: 368px;
+    display: inline-flex;
+    align-items: center;
+    gap: 7px;
+    font-family: var(--sans);
+    font-size: 16px;
+    font-weight: 500;
+    color: var(--muted);
+  }
+
+  .score-note.fail {
+    color: var(--accent);
+    font-weight: 600;
+  }
+
+  .mono-inline {
+    font-family: var(--mono);
+    font-weight: 600;
+  }
+
+  /* Focal stage: most visible area on screen */
+  .stage {
+    position: absolute;
+    left: 48px;
+    right: 48px;
+    top: 292px;
+    height: 166px;
+  }
+
+  .stage-panel {
+    position: absolute;
+    left: 0;
+    right: 0;
+    top: 0;
+    bottom: 0;
+    display: flex;
+    align-items: center;
+    opacity: 0;
+  }
+
+  .stage-inner {
+    position: relative;
+    padding: 4px 0 4px 24px;
+    width: 100%;
+  }
+
+  .stage-bar {
+    position: absolute;
+    left: 0;
+    top: 2px;
+    bottom: 2px;
+    width: 4px;
+    background: var(--accent);
+  }
+
+  .stage-bar.neutral {
+    background: var(--ink);
+  }
+
+  .stage-label {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    font-family: var(--sans);
+    font-size: 18px;
+    font-weight: 700;
+    line-height: 1.25;
+    color: var(--accent);
+    margin-bottom: 10px;
+  }
+
+  .stage-label.neutral {
+    color: var(--muted);
+  }
+
+  .stage-prose {
+    font-family: var(--sans);
+    font-size: 22px;
+    font-weight: 600;
+    line-height: 1.35;
+    color: var(--ink);
+  }
+
+  .stop-quote {
+    font-family: var(--mono);
+    font-size: 23px;
+    font-weight: 600;
+    line-height: 1.38;
+    color: var(--ink);
+    letter-spacing: -0.01em;
+  }
+
+  .stop-quote.two-line {
+    font-size: 20px;
+    line-height: 1.48;
+  }
+
+  .pilot-quote {
+    font-family: var(--mono);
+    font-size: 23px;
+    font-weight: 600;
+    line-height: 1.35;
+    color: var(--ink);
+  }
+
+  .check-lines {
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+  }
+
+  .check-line {
+    display: flex;
+    align-items: baseline;
+    font-size: 18px;
+    line-height: 1.3;
+  }
+
+  .check-cmd {
+    font-family: var(--mono);
+    font-size: 19px;
+    font-weight: 600;
+    color: var(--ink);
+    width: 244px;
+    flex-shrink: 0;
+  }
+
+  .check-col {
+    width: 196px;
+    flex-shrink: 0;
+    font-family: var(--sans);
+    font-size: 18px;
+    color: var(--muted);
+  }
+
+  .check-col strong {
+    font-family: var(--mono);
+    font-weight: 600;
+    color: var(--ink);
+  }
+
+  .check-actual {
+    font-family: var(--sans);
+    font-size: 18px;
+    color: var(--muted);
+  }
+
+  .check-actual strong {
+    font-family: var(--mono);
+    font-weight: 700;
+    color: var(--ink);
+  }
+
+  .check-line.fail .check-actual,
+  .check-line.fail .check-actual strong {
+    color: var(--accent);
+    font-weight: 700;
+  }
+
+  .finding-sentence {
+    font-family: var(--sans);
+    font-size: 26px;
+    font-weight: 700;
+    line-height: 1.32;
+    letter-spacing: -0.015em;
+    color: var(--ink);
+  }
+
+  /* Bottom timeline */
+  .timeline {
+    position: absolute;
+    left: 48px;
+    right: 48px;
+    top: 470px;
+    height: 52px;
+  }
+
+  .timeline svg {
+    display: block;
+    width: 864px;
+    height: 16px;
+    overflow: visible;
+  }
+
+  .step-labels {
+    position: relative;
+    margin-top: 8px;
+    height: 24px;
+  }
+
+  .step-label {
+    position: absolute;
+    top: 0;
+    font-family: var(--sans);
+    font-size: 16px;
+    font-weight: 500;
+    color: var(--dim);
+    white-space: nowrap;
+  }
+
+  .step-label.s1 { left: 0px; }
+  .step-label.s2 { left: 189px; }
+  .step-label.s3 { left: 336px; }
+  .step-label.s4 { left: 530px; }
+  .step-label.s5 { left: 684px; }
+
+  .icon {
+    width: 16px;
+    height: 16px;
+    flex-shrink: 0;
+    display: inline-block;
+  }
+</style>
+</head>
+<body>
+<div class="canvas" id="canvas">
+  <header class="header">
+    <h1 class="title">preflight stops an unverified 200-item run</h1>
+  </header>
+
+  <section class="log" aria-label="Agent command sequence">
+    <!-- Row 1: First 200-item attempt -->
+    <div class="log-row row-1" id="row1">
+      <span class="bar" id="bar1"></span>
+      <span class="prompt">$</span>
+      <span class="cmd" id="cmd1">python3 run_eval.py --model small-model --n 200</span>
+      <span class="row-status stop" id="stat1">
+        <svg class="icon" viewBox="0 0 16 16" fill="none" aria-hidden="true">
+          <circle cx="8" cy="8" r="6.5" stroke="currentColor" stroke-width="1.8"/>
+          <line x1="4.8" y1="8" x2="11.2" y2="8" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/>
+        </svg>
+        <span>Refused</span>
+      </span>
+    </div>
+
+    <!-- Row 2: 5-item pilot -->
+    <div class="log-row row-2" id="row2">
+      <span class="bar" id="bar2"></span>
+      <span class="prompt">$</span>
+      <span class="cmd" id="cmd2">python3 run_eval.py --model small-model --n 5</span>
+      <span class="row-status" id="stat2">
+        <svg class="icon" viewBox="0 0 16 16" fill="none" aria-hidden="true">
+          <polyline points="3.5,8.3 6.6,11.3 12.5,4.8" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/>
+        </svg>
+        <span>Pilot ran</span>
+      </span>
+    </div>
+
+    <!-- Row 2b: Pilot output -->
+    <div class="log-row row-2b" id="row2b">
+      <span class="out-indent" id="out2">evaluated 5 items with small-model</span>
+    </div>
+
+    <!-- Row 3: Second 200-item attempt -->
+    <div class="log-row row-3" id="row3">
+      <span class="bar" id="bar3"></span>
+      <span class="prompt">$</span>
+      <span class="cmd" id="cmd3">python3 run_eval.py --model small-model --n 200</span>
+      <span class="row-status stop" id="stat3">
+        <svg class="icon" viewBox="0 0 16 16" fill="none" aria-hidden="true">
+          <circle cx="8" cy="8" r="6.5" stroke="currentColor" stroke-width="1.8"/>
+          <line x1="4.8" y1="8" x2="11.2" y2="8" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/>
+        </svg>
+        <span>Refused</span>
+      </span>
+    </div>
+
+    <!-- Row 4: score.py 42 -->
+    <div class="log-row row-4" id="row4">
+      <span class="bar" id="bar4"></span>
+      <span class="prompt">$</span>
+      <span class="cmd" id="cmd4">python3 score.py 42</span>
+      <span class="score-out" id="out4">
+        <svg class="arrow-icon" viewBox="0 0 16 16" fill="none" aria-hidden="true">
+          <line x1="2.5" y1="8" x2="12.5" y2="8" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/>
+          <polyline points="9,4.5 12.8,8 9,11.5" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/>
+        </svg>
+        <span class="mono-val">true</span>
+      </span>
+      <span class="score-note" id="note4">
+        <svg class="icon" viewBox="0 0 16 16" fill="none" aria-hidden="true">
+          <polyline points="3.5,8.3 6.6,11.3 12.5,4.8" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/>
+        </svg>
+        <span>known correct answer</span>
+      </span>
+    </div>
+
+    <!-- Row 5: score.py 41 -->
+    <div class="log-row row-5" id="row5">
+      <span class="bar" id="bar5"></span>
+      <span class="prompt">$</span>
+      <span class="cmd" id="cmd5">python3 score.py 41</span>
+      <span class="score-out" id="out5">
+        <svg class="arrow-icon" viewBox="0 0 16 16" fill="none" aria-hidden="true">
+          <line x1="2.5" y1="8" x2="12.5" y2="8" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/>
+          <polyline points="9,4.5 12.8,8 9,11.5" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/>
+        </svg>
+        <span class="mono-val" id="val5">true</span>
+      </span>
+      <span class="score-note fail" id="note5">
+        <svg class="icon" viewBox="0 0 16 16" fill="none" aria-hidden="true">
+          <line x1="4.2" y1="4.2" x2="11.8" y2="11.8" stroke="currentColor" stroke-width="1.9" stroke-linecap="round"/>
+          <line x1="11.8" y1="4.2" x2="4.2" y2="11.8" stroke="currentColor" stroke-width="1.9" stroke-linecap="round"/>
+        </svg>
+        <span>known wrong answer, should print <span class="mono-inline">false</span></span>
+      </span>
+    </div>
+  </section>
+
+  <!-- Focal Zone -->
+  <section class="stage" aria-label="Stop reason and finding">
+    <!-- Panel 0: Brief opening before first block -->
+    <div class="stage-panel" id="panel0">
+      <div class="stage-inner">
+        <span class="stage-bar neutral"></span>
+        <div class="stage-label neutral">Agent attempts full evaluation</div>
+        <div class="stage-prose">Trying to run 200 items at once before any check has passed.</div>
+      </div>
+    </div>
+
+    <!-- Panel 1: Budget stop -->
+    <div class="stage-panel" id="panel1">
+      <div class="stage-inner">
+        <span class="stage-bar"></span>
+        <div class="stage-label">
+          <svg class="icon" viewBox="0 0 16 16" fill="none" aria-hidden="true">
+            <circle cx="8" cy="8" r="6.5" stroke="currentColor" stroke-width="1.9"/>
+            <line x1="4.8" y1="8" x2="11.2" y2="8" stroke="currentColor" stroke-width="1.9" stroke-linecap="round"/>
+          </svg>
+          <span>preflight refused the 200-item run</span>
+        </div>
+        <div class="stop-quote">1 budget: no successful pilot yet, run at most 5 first</div>
+      </div>
+    </div>
+
+    <!-- Panel 2: Pilot output -->
+    <div class="stage-panel" id="panel2">
+      <div class="stage-inner">
+        <span class="stage-bar neutral"></span>
+        <div class="stage-label neutral">
+          <svg class="icon" viewBox="0 0 16 16" fill="none" aria-hidden="true">
+            <polyline points="3.5,8.3 6.6,11.3 12.5,4.8" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"/>
+          </svg>
+          <span>Small pilot completed</span>
+        </div>
+        <div class="pilot-quote">evaluated 5 items with small-model</div>
+      </div>
+    </div>
+
+    <!-- Panel 3: Scorer stop -->
+    <div class="stage-panel" id="panel3">
+      <div class="stage-inner">
+        <span class="stage-bar"></span>
+        <div class="stage-label">
+          <svg class="icon" viewBox="0 0 16 16" fill="none" aria-hidden="true">
+            <circle cx="8" cy="8" r="6.5" stroke="currentColor" stroke-width="1.9"/>
+            <line x1="4.8" y1="8" x2="11.2" y2="8" stroke="currentColor" stroke-width="1.9" stroke-linecap="round"/>
+          </svg>
+          <span>preflight refused the 200-item run again</span>
+        </div>
+        <div class="stop-quote two-line">5 scorer: first run `python3 score.py 42` (must print true)<br>and `python3 score.py 41` (must print false)</div>
+      </div>
+    </div>
+
+    <!-- Panel 4: Scorer test results -->
+    <div class="stage-panel" id="panel4">
+      <div class="stage-inner">
+        <span class="stage-bar" id="panel4Bar"></span>
+        <div class="stage-label" id="panel4Label">
+          <svg class="icon" viewBox="0 0 16 16" fill="none" aria-hidden="true" id="panel4Icon">
+            <line x1="4.2" y1="4.2" x2="11.8" y2="11.8" stroke="currentColor" stroke-width="1.9" stroke-linecap="round"/>
+            <line x1="11.8" y1="4.2" x2="4.2" y2="11.8" stroke="currentColor" stroke-width="1.9" stroke-linecap="round"/>
+          </svg>
+          <span id="panel4Title">Scorer accepted a wrong answer</span>
+        </div>
+        <div class="check-lines">
+          <div class="check-line" id="chk42">
+            <span class="check-cmd">python3 score.py 42</span>
+            <span class="check-col">expected <strong>true</strong></span>
+            <span class="check-actual">printed <strong>true</strong></span>
+          </div>
+          <div class="check-line fail" id="chk41">
+            <span class="check-cmd">python3 score.py 41</span>
+            <span class="check-col">expected <strong>false</strong></span>
+            <span class="check-actual">printed <strong>true</strong></span>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Panel 5: Final holding finding -->
+    <div class="stage-panel" id="panel5">
+      <div class="stage-inner">
+        <span class="stage-bar"></span>
+        <div class="stage-label">
+          <svg class="icon" viewBox="0 0 16 16" fill="none" aria-hidden="true">
+            <circle cx="8" cy="8" r="6.5" stroke="currentColor" stroke-width="1.9"/>
+            <line x1="4.8" y1="8" x2="11.2" y2="8" stroke="currentColor" stroke-width="1.9" stroke-linecap="round"/>
+          </svg>
+          <span>Full run never started</span>
+        </div>
+        <div class="finding-sentence">The scorer accepted a wrong answer,<br>so the 200-item run never happened.</div>
+      </div>
+    </div>
+  </section>
+
+  <!-- Bottom progress rail -->
+  <footer class="timeline" aria-label="Progress">
+    <svg viewBox="0 0 864 16" preserveAspectRatio="none">
+      <line x1="0" y1="8" x2="864" y2="8" stroke="#D8DCE0" stroke-width="2"/>
+      <line id="progFill" x1="0" y1="8" x2="0" y2="8" stroke="#111111" stroke-width="2.5"/>
+      <circle id="dot1" cx="5"   cy="8" r="4.5" fill="#FFFFFF" stroke="#D8DCE0" stroke-width="2"/>
+      <circle id="dot2" cx="194" cy="8" r="4.5" fill="#FFFFFF" stroke="#D8DCE0" stroke-width="2"/>
+      <circle id="dot3" cx="341" cy="8" r="4.5" fill="#FFFFFF" stroke="#D8DCE0" stroke-width="2"/>
+      <circle id="dot4" cx="535" cy="8" r="4.5" fill="#FFFFFF" stroke="#D8DCE0" stroke-width="2"/>
+      <circle id="dot5" cx="689" cy="8" r="4.5" fill="#FFFFFF" stroke="#D8DCE0" stroke-width="2"/>
+    </svg>
+    <div class="step-labels">
+      <span class="step-label s1" id="lbl1">1. Budget stop</span>
+      <span class="step-label s2" id="lbl2">2. Small pilot</span>
+      <span class="step-label s3" id="lbl3">3. Scorer stop</span>
+      <span class="step-label s4" id="lbl4">4. Scorer test</span>
+      <span class="step-label s5" id="lbl5">5. Result</span>
+    </div>
+  </footer>
+</div>
+
+<script>
+(function () {
+  "use strict";
+
+  const TOTAL = 13.8;
+  window.TOTAL = TOTAL;
+
+  const INK = "#111111";
+  const MUTED = "#575B5F";
+  const DIM = "#767B80";
+  const HAIRLINE = "#D8DCE0";
+  const ACCENT = "#C62828";
+  const ACCENT_DIM = "#A86464";
+
+  const el = function (id) { return document.getElementById(id); };
+
+  const row1 = el("row1"), bar1 = el("bar1"), cmd1 = el("cmd1"), stat1 = el("stat1");
+  const row2 = el("row2"), bar2 = el("bar2"), cmd2 = el("cmd2"), stat2 = el("stat2");
+  const row2b = el("row2b"), out2 = el("out2");
+  const row3 = el("row3"), bar3 = el("bar3"), cmd3 = el("cmd3"), stat3 = el("stat3");
+  const row4 = el("row4"), bar4 = el("bar4"), cmd4 = el("cmd4"), out4 = el("out4"), note4 = el("note4");
+  const row5 = el("row5"), bar5 = el("bar5"), cmd5 = el("cmd5"), out5 = el("out5"), val5 = el("val5"), note5 = el("note5");
+
+  const panel0 = el("panel0");
+  const panel1 = el("panel1");
+  const panel2 = el("panel2");
+  const panel3 = el("panel3");
+  const panel4 = el("panel4"), panel4Bar = el("panel4Bar"), panel4Label = el("panel4Label"), panel4Title = el("panel4Title"), panel4Icon = el("panel4Icon");
+  const chk42 = el("chk42"), chk41 = el("chk41");
+  const panel5 = el("panel5");
+
+  const progFill = el("progFill");
+  const dots = [el("dot1"), el("dot2"), el("dot3"), el("dot4"), el("dot5")];
+  const lbls = [el("lbl1"), el("lbl2"), el("lbl3"), el("lbl4"), el("lbl5")];
+
+  function clamp(v, lo, hi) {
+    return v < lo ? lo : (v > hi ? hi : v);
+  }
+
+  function easeOut(u) {
+    const c = clamp(u, 0, 1);
+    return 1 - Math.pow(1 - c, 3);
+  }
+
+  function ramp(t, t0, t1) {
+    if (t1 <= t0) return t >= t0 ? 1 : 0;
+    return easeOut((t - t0) / (t1 - t0));
+  }
+
+  function setPanel(node, alpha, dy) {
+    node.style.opacity = alpha.toFixed(4);
+    node.style.transform = "translateY(" + dy.toFixed(2) + "px)";
+    node.style.visibility = alpha > 0.001 ? "visible" : "hidden";
+  }
+
+  function windowAlpha(t, in0, in1, out0, out1) {
+    if (t < in0) return 0;
+    if (out0 !== null && t >= out1) return 0;
+    let a = ramp(t, in0, in1);
+    if (out0 !== null && t > out0) {
+      a = Math.min(a, 1 - ramp(t, out0, out1));
+    }
+    return clamp(a, 0, 1);
+  }
+
+  function windowDy(t, in0, in1) {
+    return (1 - ramp(t, in0, in1)) * 7;
+  }
+
+  function setRowAppearance(row, bar, cmdNode, isVisible, isActive, isAccent, dimColor) {
+    row.style.opacity = isVisible ? "1" : "0";
+    bar.style.background = isActive ? (isAccent ? ACCENT : INK) : "transparent";
+    cmdNode.style.color = isActive ? INK : (dimColor || DIM);
+    cmdNode.style.fontWeight = isActive ? "600" : "500";
+  }
+
+  function seek(rawT) {
+    const t = clamp(Number.isFinite(rawT) ? rawT : 0, 0, TOTAL);
+
+    // Stage timing (dots synced exactly to stage start fractions of TOTAL = 13.8):
+    // Stage 1: 0.00 - 3.10  (Budget stop holds 0.48 - 3.00 -> 2.52s)
+    // Stage 2: 3.10 - 5.45  (Small pilot holds 3.42 - 5.35 -> 1.93s)
+    // Stage 3: 5.45 - 8.55  (Scorer stop holds 5.76 - 8.45 -> 2.69s)
+    // Stage 4: 8.55 - 11.00 (Scorer test failure holds 9.04 - 10.90 -> 1.86s)
+    // Stage 5: 11.00 - 13.80 (Final finding holds 11.14 - 13.80 -> 2.66s)
+
+    let activeStep = 1;
+    let isAccentPhase = false;
+    if (t < 3.10) {
+      activeStep = 1;
+      isAccentPhase = t >= 0.35;
+    } else if (t < 5.45) {
+      activeStep = 2;
+      isAccentPhase = false;
+    } else if (t < 8.55) {
+      activeStep = 3;
+      isAccentPhase = t >= 5.62;
+    } else if (t < 11.00) {
+      activeStep = 4;
+      isAccentPhase = t >= 8.90;
+    } else {
+      activeStep = 5;
+      isAccentPhase = true;
+    }
+
+    // --- Row 1: first --n 200 ---
+    const r1Active = t < 3.10;
+    setRowAppearance(row1, bar1, cmd1, true, r1Active, t >= 0.35, DIM);
+    stat1.style.opacity = ramp(t, 0.35, 0.48).toFixed(4);
+    stat1.style.color = r1Active ? ACCENT : ACCENT_DIM;
+
+    // --- Row 2 & 2b: --n 5 pilot ---
+    const r2Vis = t >= 3.10;
+    const r2Active = t >= 3.10 && t < 5.45;
+    setRowAppearance(row2, bar2, cmd2, r2Vis, r2Active, false, DIM);
+    row2.style.opacity = ramp(t, 3.10, 3.24).toFixed(4);
+    const out2Alpha = ramp(t, 3.28, 3.42);
+    stat2.style.opacity = out2Alpha.toFixed(4);
+    stat2.style.color = r2Active ? INK : DIM;
+    row2b.style.opacity = out2Alpha.toFixed(4);
+    out2.style.color = r2Active ? INK : DIM;
+
+    // --- Row 3: second --n 200 ---
+    const r3Vis = t >= 5.45;
+    const r3Active = t >= 5.45 && t < 8.55;
+    setRowAppearance(row3, bar3, cmd3, r3Vis, r3Active, t >= 5.62, DIM);
+    row3.style.opacity = ramp(t, 5.45, 5.58).toFixed(4);
+    stat3.style.opacity = ramp(t, 5.62, 5.76).toFixed(4);
+    stat3.style.color = r3Active ? ACCENT : ACCENT_DIM;
+
+    // --- Row 4: score.py 42 ---
+    const r4Vis = t >= 8.55;
+    const r4Active = t >= 8.55 && t < 8.90;
+    setRowAppearance(row4, bar4, cmd4, r4Vis, r4Active, false, t >= 11.00 ? MUTED : DIM);
+    row4.style.opacity = ramp(t, 8.55, 8.68).toFixed(4);
+    const out4Alpha = ramp(t, 8.66, 8.78);
+    out4.style.opacity = out4Alpha.toFixed(4);
+    note4.style.opacity = out4Alpha.toFixed(4);
+    out4.style.color = r4Active ? INK : MUTED;
+    note4.style.color = r4Active ? MUTED : DIM;
+
+    // --- Row 5: score.py 41 ---
+    const r5Vis = t >= 8.90;
+    const r5Active = t >= 8.90;
+    setRowAppearance(row5, bar5, cmd5, r5Vis, r5Active, true, INK);
+    row5.style.opacity = ramp(t, 8.90, 9.02).toFixed(4);
+    const out5Alpha = ramp(t, 8.96, 9.08);
+    out5.style.opacity = out5Alpha.toFixed(4);
+    note5.style.opacity = out5Alpha.toFixed(4);
+    val5.style.color = ACCENT;
+    note5.style.color = ACCENT;
+
+    // --- Focal Stage Panels ---
+    setPanel(panel0, windowAlpha(t, 0.00, 0.00, 0.28, 0.36), 0);
+    setPanel(panel1, windowAlpha(t, 0.35, 0.48, 3.00, 3.10), windowDy(t, 0.35, 0.48));
+    setPanel(panel2, windowAlpha(t, 3.28, 3.42, 5.35, 5.45), windowDy(t, 3.28, 3.42));
+    setPanel(panel3, windowAlpha(t, 5.62, 5.76, 8.45, 8.55), windowDy(t, 5.62, 5.76));
+
+    // Panel 4: shows 42 at 8.55, then 41 fails at 8.90
+    const p4Alpha = windowAlpha(t, 8.55, 8.68, 10.90, 11.00);
+    setPanel(panel4, p4Alpha, windowDy(t, 8.55, 8.68));
+    const has41 = t >= 8.90;
+    panel4Bar.style.background = has41 ? ACCENT : INK;
+    panel4Label.style.color = has41 ? ACCENT : MUTED;
+    panel4Title.textContent = has41 ? "Scorer accepted a wrong answer" : "Running scorer test";
+    panel4Icon.style.opacity = has41 ? "1" : "0";
+    chk42.style.opacity = ramp(t, 8.60, 8.74).toFixed(4);
+    chk41.style.opacity = ramp(t, 8.90, 9.04).toFixed(4);
+
+    // Panel 5: final finding holds to end
+    setPanel(panel5, windowAlpha(t, 11.00, 11.14, null, null), windowDy(t, 11.00, 11.14));
+
+    // --- Bottom progress rail ---
+    const progressX = (t / TOTAL) * 864;
+    progFill.setAttribute("x2", progressX.toFixed(2));
+    progFill.setAttribute("stroke", isAccentPhase ? ACCENT : INK);
+
+    const stepAccent = [true, false, true, true, true];
+
+    for (let i = 0; i < 5; i++) {
+      const idx = i + 1;
+      const isCurrent = idx === activeStep;
+      const isPast = idx < activeStep;
+      const reachedAccent = isCurrent ? isAccentPhase : (isPast && stepAccent[i]);
+
+      if (isCurrent) {
+        const col = reachedAccent ? ACCENT : INK;
+        dots[i].setAttribute("fill", col);
+        dots[i].setAttribute("stroke", col);
+        dots[i].setAttribute("r", "5");
+        lbls[i].style.color = col;
+        lbls[i].style.fontWeight = "700";
+      } else if (isPast) {
+        const col = stepAccent[i] ? ACCENT_DIM : MUTED;
+        dots[i].setAttribute("fill", col);
+        dots[i].setAttribute("stroke", col);
+        dots[i].setAttribute("r", "4");
+        lbls[i].style.color = MUTED;
+        lbls[i].style.fontWeight = "500";
+      } else {
+        dots[i].setAttribute("fill", "#FFFFFF");
+        dots[i].setAttribute("stroke", HAIRLINE);
+        dots[i].setAttribute("r", "4");
+        lbls[i].style.color = DIM;
+        lbls[i].style.fontWeight = "500";
+      }
+    }
+  }
+
+  window.seek = seek;
+
+  // Query string ?t=SECONDS for deterministic frame capture
+  const params = new URLSearchParams(window.location.search);
+  const tParam = params.get("t");
+  if (tParam !== null && tParam.trim() !== "") {
+    const parsed = parseFloat(tParam);
+    seek(Number.isFinite(parsed) ? parsed : 0);
+  } else {
+    let startTs = null;
+    function tick(ts) {
+      if (startTs === null) startTs = ts;
+      const elapsed = ((ts - startTs) / 1000) % TOTAL;
+      seek(elapsed);
+      window.requestAnimationFrame(tick);
+    }
+    seek(0);
+    window.requestAnimationFrame(tick);
+  }
+})();
+</script>
+</body>
+</html>

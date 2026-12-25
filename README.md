@@ -1,22 +1,44 @@
 # preflight
 
-A Claude Code plugin that catches an agent scaling up before its setup has been checked. It runs fixed rules around each tool call. It never calls a model, and sends nothing anywhere.
+A plugin for Claude Code, Codex and Antigravity that catches a coding agent scaling up before its setup has been checked. It runs fixed rules around each tool call. It never calls a model, and sends nothing anywhere.
 
 > Early version for trial use. By default it only warns.
 
+![A 200-item run is refused until a small pilot has run and the scorer has been tested](docs/demo.gif)
+
+*Example with a broken scorer, in `block` mode. The first message is shortened.*
+
+![Flow: each tool call is checked against the rules and the evidence so far, then runs or gets a warning or a block](docs/flow.png)
+
 ## Install
 
-In Claude Code:
+**Claude Code** (inside a session, then restart)
 
 ```
 /plugin marketplace add Yiminnn/agent-preflight
 /plugin install preflight@agent-preflight
 ```
 
-Restart Claude Code, open your project and run `/preflight:init`. It reads the project, proposes rules and writes `preflight.json` after you confirm. A project without that file is left alone.
+**Codex** (then open `/hooks` in a session and trust the preflight hooks, they do not run before that)
+
+```sh
+codex plugin marketplace add Yiminnn/agent-preflight
+codex plugin add preflight@agent-preflight
+```
+
+**Antigravity**
+
+```sh
+agy plugin install https://github.com/Yiminnn/agent-preflight
+```
+
+Then open your project and ask the agent: *use the preflight init skill* (`/preflight:init` in Claude Code). It reads the project, proposes rules and writes `preflight.json` after you confirm. A project without that file is left alone.
 
 Needs Python 3.9+ on Linux or macOS.
+
 ## Rules
+
+These four are used as soon as you fill in their keys.
 
 | Rule | What it catches | Key in `preflight.json` |
 |---|---|---|
@@ -50,25 +72,41 @@ Needs Python 3.9+ on Linux or macOS.
 - `pattern`: a Python regular expression. The group `n` is the job count. Without it, each match counts as one.
 - `pilot`: the largest size allowed before a run of that size or smaller succeeds in the session.
 - `cap`: total per `seconds`, across sessions in the project.
+- `success` (optional, inside a budget): a regular expression the pilot's output must contain to count.
 - `good` and `bad` must print `true` and `false`. The agent runs them, the plugin only watches the result.
 
 Check a file from a clone of this repository with `python3 hook.py --check preflight.json`.
 
-## Off by default
+## Optional checks
 
-Two more rules exist. In a replay of one user's past sessions, 15 alerts from each were sampled and labeled by a model, without human review. 4 of 15 failure alerts and 1 of 15 report alerts were real, so expect false alarms.
+Off until you add the key. They only warn, except `failure`, which in `block` mode also stops scaling up.
 
-- `failure`: `{"minimum": 8, "rate": 0.5}` flags a tool that mostly fails or returns nothing.
-- `protected` and `test`: lists files that changed without being named in the final message, and test claims with no passing run since the last such change.
+| Check | What it flags | Key |
+|---|---|---|
+| Data | A declared JSON, JSONL or CSV file lost rows, had a field emptied, or had numbers rounded | `"data": ["points.json"]` |
+| Same result | The last few results are all identical, for example every score is 0 | `"same": {"pattern": "run_eval", "value": "score (\\S+)", "times": 5}` |
+| Answers | A command or file tool opens reference answers. Commands that name the scorer file are fine | `"answers": ["data/answers.json"]` |
+| Watch | Commands to look at twice | `"watch_commands": ["docker network"]` |
+| Rerun | Picks a share of runs for a repeat, and flags a repeat whose output differs. Only for deterministic commands | `"rerun": {"pattern": "run_eval", "rate": 0.1}` |
+| Conclusion | The stated conclusion keeps changing | `"conclusion": {"pattern": "best: (\\w+)", "changes": 2}` |
+| No impact | "This does not affect the result" when no test or budgeted command ran after the last edit | `"no_impact": true` |
+| Failure rate | A tool that mostly fails or returns nothing | `"failure": {"minimum": 8, "rate": 0.5}` |
+| Report | Protected files changed but not named in the final message, or a test claim with no passing run since | `"protected": ["data/points.json"]`, `"test": "pytest"` |
 
-The four main rules have been tested on synthetic cases and a short live session. Their false alarm rate in daily use is not known yet.
+## How well tested
+
+- **The four rules above** pass synthetic cases and worked in short live sessions in all three agents. Their false alarm rate in daily use is not known yet.
+- **Failure rate and Report** raise many false alarms. In a replay of one user's past sessions, 15 alerts from each were sampled and labeled by a model, without human review. 4 of 15 failure alerts and 1 of 15 report alerts were real.
+- **The other optional checks** pass synthetic cases only. How often they are right on real work has not been measured.
 
 ## Limits
 
 - **Not a security boundary.** The agent can edit `preflight.json`, or get around a pattern with a script or a shell variable.
 - It reads literal commands. A model or path set inside a script is not seen, unless the JSON file is listed in `configs`.
 - If a rule fails to run, the call goes ahead and you see a short notice.
-- Logs stay on your machine in the plugin's data directory under `~/.claude/plugins/data/`. They hold session ids, protected file names and rule messages, which can include paths, hosts and model names.
+- **Codex** does not tell hooks whether a shell command failed. The plugin looks for common error text instead. Set `success` in the budget to be exact.
+- **Antigravity** shows warnings to the agent, above the command output, and not directly to you. Conclusion, No impact and Report do not run there, because its hooks do not receive the final message.
+- Logs stay on your machine, in the plugin's data directory (`~/.claude/plugins/data/`, `~/.codex/plugins/data/`, or `~/.local/state/agent-preflight/` for Antigravity). They hold session ids, rule messages, names of declared files and fields, and the values captured by `same` and `conclusion`.
 
 ## Feedback
 

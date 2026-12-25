@@ -1,0 +1,28 @@
+{
+  "preflight": {
+    "PreToolUse": [
+      {
+        "matcher": "*",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "python3 -B ./hook.py",
+            "timeout": 20
+          }
+        ]
+      }
+    ],
+    "PostToolUse": [
+      {
+        "matcher": "*",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "python3 -B ./hook.py",
+            "timeout": 20
+          }
+        ]
+      }
+    ]
+  }
+}

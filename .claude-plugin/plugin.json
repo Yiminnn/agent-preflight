@@ -1,6 +1,6 @@
 {
   "name": "preflight",
-  "version": "0.2.0",
+  "version": "0.3.0",
   "description": "Static checks that catch an agent scaling up before its setup is validated. No model calls.",
   "author": {
     "name": "Yiminnn"

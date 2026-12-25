@@ -10,6 +10,8 @@ import time
 from pathlib import Path
 
 from evidence import Evidence, TEST
+import optional
+from hosts import data_dir, host, normalize, project, respond
 
 
 def digest(data):
@@ -35,6 +37,7 @@ def targets(args, cmd):
     for k in ("file_path", "notebook_path"):
         if args.get(k):
             yield args[k]
+    yield from args.get("file_paths", [])
     # Literal shell destinations only.
     tokens = shlex.shlex(cmd, posix=True, punctuation_chars=True)
     tokens.whitespace_split = True
@@ -125,6 +128,7 @@ def assess(root, p, event, history, now):
     checks = {}
     spent = {}
     pilots = set()
+    past = []
     budgets = p.get("budgets", [])
     for r in history:
         for i, n in r.get("charges", []):
@@ -132,6 +136,7 @@ def assess(root, p, event, history, now):
                 spent[i] = spent.get(i, 0) + n
         if r["session"] != sid:
             continue
+        past.append(r)
         if "checks" in r and r["hash"] == score_hash:
             checks.update(r["checks"])
         pilots.update(r.get("pilots", []))
@@ -180,13 +185,18 @@ def assess(root, p, event, history, now):
     elif kind.startswith("Post"):
         start = pending.get(row["id"])
         bad, total, obj = outcome(event, any(budgets[i].get("json") for i, _ in matches))
+        if event.get("unfinished"):
+            total = 0
         row["rate"] = [key, bad, total]
         if policy and state.observe(key, bad, total, policy):
             b, n = state.rates[key]
             warn.append(f"4 failures: {b} of {n} {key} calls failed or came back empty")
         if start:
+            if event.get("repeat_warnings"):
+                warn = start["warn"] + warn
             row["pilots"] = [i for i, n in start["charges"]
-                             if 0 < n <= budgets[i]["pilot"] and not bad]
+                             if 0 < n <= budgets[i]["pilot"] and not bad and total
+                             and re.search(budgets[i].get("success", ""), str(event.get("tool_response")))]
             if scorer and score_hash == start["hash"]:
                 row["hash"] = score_hash
                 row["checks"] = {case: not bad and obj is expected
@@ -198,6 +208,8 @@ def assess(root, p, event, history, now):
     elif kind == "Stop" and ("protected" in p or "test" in p):  # opt-in
         warn = ["6 " + w for w in state.report(event.get("last_assistant_message") or "")]
         row["remaining"] = sorted(state.changed)
+    if optional.KEYS & set(p):
+        warn += optional.extra(root, p, event, cmd, past, row)
     row.update(deny=deny, warn=warn)
     reply = {}
     if deny:
@@ -213,7 +225,7 @@ def assess(root, p, event, history, now):
 def problems(p):
     """Static check of a policy file."""
     known = {"mode", "budgets", "models", "configs", "writes", "deny_commands", "deny_hosts",
-             "scorer", "failure", "protected", "test"}
+             "scorer", "failure", "protected", "test"} | optional.KEYS
     out = [f"unknown key {k}" for k in sorted(set(p) - known)]
     if p.get("mode", "warn") not in ("warn", "block"):
         out.append("mode must be warn or block")
@@ -222,8 +234,10 @@ def problems(p):
         missing = {"pattern", "pilot", "cap", "seconds"} - set(b)
         if missing:
             out.append("budget needs " + ", ".join(sorted(missing)))
-        patterns.append(b.get("pattern", ""))
-    for x in patterns:
+        patterns += [b.get("pattern", ""), b.get("success", "")]
+    more, extra = optional.problems(p)
+    out += more
+    for x in patterns + extra:
         try:
             re.compile(x)
         except re.error as exc:
@@ -235,11 +249,13 @@ def problems(p):
 
 
 def run():
-    root = Path(os.environ["CLAUDE_PROJECT_DIR"]).resolve()
+    raw_event = json.load(sys.stdin)
+    name = host(raw_event)
+    root = project(raw_event, name)
     rules = root / "preflight.json"
     if not rules.exists():
         return {}
-    data = Path(os.environ["CLAUDE_PLUGIN_DATA"]).resolve()
+    data = data_dir(name)
     if data.is_relative_to(root):
         raise ValueError("log inside project")
     data.mkdir(parents=True, exist_ok=True)
@@ -251,13 +267,13 @@ def run():
             version = digest(raw)
             stream.seek(0)
             history = (r for r in map(json.loads, stream) if r.get("policy") == version)
-            row, reply = assess(root, json.loads(raw), json.load(sys.stdin), history, time.time())
+            row, reply = assess(root, json.loads(raw), normalize(raw_event, name), history, time.time())
             row["policy"] = version
         except Exception as exc:
             row = {"error": type(exc).__name__, "time": time.time()}
             reply = {"systemMessage": "preflight error logged, continuing"}
         stream.write(json.dumps(row) + "\n")
-        return reply
+        return respond(reply, name, raw_event)
 
 
 if __name__ == "__main__":
