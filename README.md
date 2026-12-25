@@ -15,8 +15,7 @@ In Claude Code:
 
 Restart Claude Code, open your project and run `/preflight:init`. It reads the project, proposes rules and writes `preflight.json` after you confirm. A project without that file is left alone.
 
-Needs Python 3.9+ on Linux or macOS. While the repository is private, you need to be a collaborator and have GitHub access set up in git.
-
+Needs Python 3.9+ on Linux or macOS.
 ## Rules
 
 | Rule | What it catches | Key in `preflight.json` |
