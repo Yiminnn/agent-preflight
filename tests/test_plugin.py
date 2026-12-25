@@ -20,7 +20,7 @@ class Hooks(unittest.TestCase):
 
     def test_layout(self):
         manifest = json.loads((HERE/".claude-plugin/plugin.json").read_text())
-        self.assertEqual(manifest["name"], "preflight")
+        self.assertEqual(manifest["name"], "silent-deviation")
         hooks = json.loads((HERE/"hooks/hooks.json").read_text())["hooks"]
         self.assertEqual(set(hooks), {"PreToolUse", "PostToolUse", "PostToolUseFailure", "Stop"})
         for group in hooks.values():
@@ -111,7 +111,7 @@ class Hooks(unittest.TestCase):
 
     def raw(self, p, event):
         env = {k: v for k, v in os.environ.items() if not k.endswith(("PLUGIN_DATA", "PROJECT_DIR"))}
-        env.update(PREFLIGHT_DATA=str(p.data), CLAUDE_PROJECT_DIR="/elsewhere")
+        env.update(SILENT_DEVIATION_DATA=str(p.data), CLAUDE_PROJECT_DIR="/elsewhere")
         out = subprocess.run([sys.executable, "-B", str(HERE/"hook.py")], env=env, text=True,
                              input=json.dumps(event), capture_output=True, check=True)
         return json.loads(out.stdout)
@@ -154,7 +154,7 @@ class Hooks(unittest.TestCase):
         self.assertIn("large is not declared", reply["reason"])
         reply = send("PostToolUse", "run_command", dict(CommandLine="x --model large"), error="",
                      result="Command exited with code 0.\n\nCommand output:\nok")
-        self.assertTrue(reply["overwriteResult"].startswith("preflight 2 model"))
+        self.assertTrue(reply["overwriteResult"].startswith("silent-deviation 2 model"))
         self.assertTrue(reply["overwriteResult"].endswith("ok"))
 
     def test_success_pattern(self):

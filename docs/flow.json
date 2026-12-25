@@ -2,7 +2,7 @@
   "schema_version": 2,
   "diagram_type": "workflow",
   "meta": {
-    "title": "How preflight checks a tool call",
+    "title": "How silent-deviation checks a tool call",
     "quality_profile": "showcase",
     "locale": "en",
     "legend": {
@@ -54,7 +54,7 @@
       "col": 1,
       "type": "security",
       "label": "Static checks",
-      "sublabel": "rules: preflight.json",
+      "sublabel": "rules: silent-deviation.json",
       "width": 150
     },
     {

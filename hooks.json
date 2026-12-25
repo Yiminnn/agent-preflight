@@ -1,5 +1,5 @@
 {
-  "preflight": {
+  "silent-deviation": {
     "PreToolUse": [
       {
         "matcher": "*",

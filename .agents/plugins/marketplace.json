@@ -1,11 +1,11 @@
 {
-  "name": "agent-preflight",
+  "name": "silent-deviation",
   "interface": {
-    "displayName": "Agent Preflight"
+    "displayName": "Silent Deviation"
   },
   "plugins": [
     {
-      "name": "preflight",
+      "name": "silent-deviation",
       "source": {
         "source": "local",
         "path": "./"

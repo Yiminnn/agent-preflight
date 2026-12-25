@@ -24,14 +24,14 @@ def project(event, name):
     if name == "claude":
         return Path(os.environ["CLAUDE_PROJECT_DIR"]).resolve()
     start = Path(event["cwd"] or ".").resolve()
-    return next((d for d in (start, *start.parents) if (d / "preflight.json").is_file()), start)
+    return next((d for d in (start, *start.parents) if (d / "silent-deviation.json").is_file()), start)
 
 
 def data_dir(name):
-    chosen = os.environ.get("PREFLIGHT_DATA")
+    chosen = os.environ.get("SILENT_DEVIATION_DATA")
     if not chosen and name != "antigravity":
         chosen = os.environ.get("PLUGIN_DATA" if name == "codex" else "CLAUDE_PLUGIN_DATA")
-    return Path(chosen or Path.home() / ".local/state/agent-preflight").resolve()
+    return Path(chosen or Path.home() / ".local/state/silent-deviation").resolve()
 
 
 def normalize(event, name):
@@ -71,7 +71,7 @@ def respond(reply, name, event):
     kind = event["hookEventName"]
     if kind == "PreToolUse":
         denied = reply.get("hookSpecificOutput", {}).get("permissionDecisionReason")
-        return {"decision": "deny", "reason": "preflight " + denied} if denied else {"decision": "allow", "reason": text}
+        return {"decision": "deny", "reason": "silent-deviation " + denied} if denied else {"decision": "allow", "reason": text}
     if kind == "PostToolUse" and text:
         return {"overwriteResult": text + "\n\n" + (event.get("result") or "")}
     return {}

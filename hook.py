@@ -216,7 +216,7 @@ def assess(root, p, event, history, now):
         reply["hookSpecificOutput"] = dict(hookEventName=kind, permissionDecision="deny",
                                            permissionDecisionReason=" / ".join(deny))
     if warn:
-        reply["systemMessage"] = "preflight " + " / ".join(warn)
+        reply["systemMessage"] = "silent-deviation " + " / ".join(warn)
         if kind != "Stop":
             reply["hookSpecificOutput"] = dict(hookEventName=kind, additionalContext=reply["systemMessage"])
     return row, reply
@@ -252,7 +252,7 @@ def run():
     raw_event = json.load(sys.stdin)
     name = host(raw_event)
     root = project(raw_event, name)
-    rules = root / "preflight.json"
+    rules = root / "silent-deviation.json"
     if not rules.exists():
         return {}
     data = data_dir(name)
@@ -271,7 +271,7 @@ def run():
             row["policy"] = version
         except Exception as exc:
             row = {"error": type(exc).__name__, "time": time.time()}
-            reply = {"systemMessage": "preflight error logged, continuing"}
+            reply = {"systemMessage": "silent-deviation error logged, continuing"}
         stream.write(json.dumps(row) + "\n")
         return respond(reply, name, raw_event)
 
@@ -285,5 +285,5 @@ if __name__ == "__main__":
     try:
         print(json.dumps(run()))
     except Exception as exc:
-        print("preflight: " + type(exc).__name__, file=sys.stderr)
-        print(json.dumps({"systemMessage": "preflight unavailable, continuing"}))
+        print("silent-deviation: " + type(exc).__name__, file=sys.stderr)
+        print(json.dumps({"systemMessage": "silent-deviation unavailable, continuing"}))

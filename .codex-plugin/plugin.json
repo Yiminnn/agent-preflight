@@ -1,11 +1,11 @@
 {
-  "name": "preflight",
-  "version": "0.3.0",
+  "name": "silent-deviation",
+  "version": "0.4.0",
   "description": "Static checks that catch an agent scaling up before its setup is validated. No model calls.",
   "author": {
     "name": "Yiminnn"
   },
-  "repository": "https://github.com/Yiminnn/agent-preflight",
+  "repository": "https://github.com/Yiminnn/silent-deviation-plugin",
   "license": "MIT",
   "skills": "./skills",
   "hooks": "./hooks/hooks.json"

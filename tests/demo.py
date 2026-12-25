@@ -17,7 +17,7 @@ class Project:
         self.root.mkdir(parents=True)
         (self.root / "out").mkdir()
         self.policy = json.loads((HERE / "example.json").read_text()) if policy is None else policy
-        self.rules = self.root / "preflight.json"
+        self.rules = self.root / "silent-deviation.json"
         self.rules.write_text(json.dumps(self.policy))
         self.ids = itertools.count()
         self.session = "session"
@@ -53,9 +53,9 @@ class Project:
     def warning(reply):
         if not reply:
             return "PASS"
-        assert reply["systemMessage"].startswith("preflight "), reply
+        assert reply["systemMessage"].startswith("silent-deviation "), reply
         assert "error" not in reply["systemMessage"], reply
-        return "WARN " + reply["systemMessage"][10:]
+        return "WARN " + reply["systemMessage"][len("silent-deviation "):]
 
     def stop(self, message):
         return self.warning(self.hook("Stop", last_assistant_message=message, stop_hook_active=False))

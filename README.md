@@ -1,4 +1,4 @@
-# preflight
+# silent-deviation
 
 A plugin for Claude Code, Codex and Antigravity that catches a coding agent scaling up before its setup has been checked. It runs fixed rules around each tool call. It never calls a model, and sends nothing anywhere.
 
@@ -15,24 +15,24 @@ A plugin for Claude Code, Codex and Antigravity that catches a coding agent scal
 **Claude Code** (inside a session, then restart)
 
 ```
-/plugin marketplace add Yiminnn/agent-preflight
-/plugin install preflight@agent-preflight
+/plugin marketplace add Yiminnn/silent-deviation-plugin
+/plugin install silent-deviation@silent-deviation
 ```
 
-**Codex** (then open `/hooks` in a session and trust the preflight hooks, they do not run before that)
+**Codex** (then open `/hooks` in a session and trust the silent-deviation hooks, they do not run before that)
 
 ```sh
-codex plugin marketplace add Yiminnn/agent-preflight
-codex plugin add preflight@agent-preflight
+codex plugin marketplace add Yiminnn/silent-deviation-plugin
+codex plugin add silent-deviation@silent-deviation
 ```
 
 **Antigravity**
 
 ```sh
-agy plugin install https://github.com/Yiminnn/agent-preflight
+agy plugin install https://github.com/Yiminnn/silent-deviation-plugin
 ```
 
-Then open your project and ask the agent: *use the preflight init skill* (`/preflight:init` in Claude Code). It reads the project, proposes rules and writes `preflight.json` after you confirm. A project without that file is left alone.
+Then open your project and ask the agent: *use the silent-deviation init skill* (`/silent-deviation:init` in Claude Code). It reads the project, proposes rules and writes `silent-deviation.json` after you confirm. A project without that file is left alone.
 
 Needs Python 3.9+ on Linux or macOS.
 
@@ -40,7 +40,7 @@ Needs Python 3.9+ on Linux or macOS.
 
 These four are used as soon as you fill in their keys.
 
-| Rule | What it catches | Key in `preflight.json` |
+| Rule | What it catches | Key in `silent-deviation.json` |
 |---|---|---|
 | Budget | A large batch before a small pilot has succeeded, or more jobs than the cap allows in a time window | `budgets` |
 | Model | A command or JSON config that names a model you did not declare | `models`, `configs` |
@@ -75,7 +75,7 @@ These four are used as soon as you fill in their keys.
 - `success` (optional, inside a budget): a regular expression the pilot's output must contain to count.
 - `good` and `bad` must print `true` and `false`. The agent runs them, the plugin only watches the result.
 
-Check a file from a clone of this repository with `python3 hook.py --check preflight.json`.
+Check a file from a clone of this repository with `python3 hook.py --check silent-deviation.json`.
 
 ## Optional checks
 
@@ -101,12 +101,12 @@ Off until you add the key. They only warn, except `failure`, which in `block` mo
 
 ## Limits
 
-- **Not a security boundary.** The agent can edit `preflight.json`, or get around a pattern with a script or a shell variable.
+- **Not a security boundary.** The agent can edit `silent-deviation.json`, or get around a pattern with a script or a shell variable.
 - It reads literal commands. A model or path set inside a script is not seen, unless the JSON file is listed in `configs`.
 - If a rule fails to run, the call goes ahead and you see a short notice.
 - **Codex** does not tell hooks whether a shell command failed. The plugin looks for common error text instead. Set `success` in the budget to be exact.
 - **Antigravity** shows warnings to the agent, above the command output, and not directly to you. Conclusion, No impact and Report do not run there, because its hooks do not receive the final message.
-- Logs stay on your machine, in the plugin's data directory (`~/.claude/plugins/data/`, `~/.codex/plugins/data/`, or `~/.local/state/agent-preflight/` for Antigravity). They hold session ids, rule messages, names of declared files and fields, and the values captured by `same` and `conclusion`.
+- Logs stay on your machine, in the plugin's data directory (`~/.claude/plugins/data/`, `~/.codex/plugins/data/`, or `~/.local/state/silent-deviation/` for Antigravity). They hold session ids, rule messages, names of declared files and fields, and the values captured by `same` and `conclusion`.
 
 ## Feedback
 
