@@ -1,4 +1,4 @@
-"""Translate Codex and Antigravity hook events to the Claude Code shape, and replies back."""
+"""Translate DSH, Codex and Antigravity hook events to the Claude Code shape, and replies back."""
 import os
 import re
 from pathlib import Path
@@ -21,7 +21,7 @@ def host(event):
 
 def project(event, name):
     """The project root. Variables inherited from another agent's shell are not trusted."""
-    if name == "claude":
+    if name in ("claude", "dsh"):
         return Path(os.environ["CLAUDE_PROJECT_DIR"]).resolve()
     start = Path(event["cwd"] or ".").resolve()
     return next((d for d in (start, *start.parents) if (d / "silent-deviation.json").is_file()), start)
@@ -35,6 +35,11 @@ def data_dir(name):
 
 
 def normalize(event, name):
+    if name == "dsh":
+        tool = event.get("tool_name", "")
+        mapped = {"bash": "Bash", "write": "Write", "edit": "Edit", "read": "Read"}
+        event = dict(event, tool_name=mapped.get(tool, tool), repeat_warnings=True)
+        name = "codex"  # same text-only shell failure heuristic
     if name == "codex":
         if event.get("tool_name") == "apply_patch":
             patch = event["tool_input"].get("command", "")
@@ -64,7 +69,9 @@ def normalize(event, name):
 
 
 def respond(reply, name, event):
-    """Antigravity has its own reply fields. The other two share one format."""
+    """Map replies to the fields each host consumes."""
+    if name == "dsh" and "hookSpecificOutput" in reply:
+        return {"hookSpecificOutput": reply["hookSpecificOutput"]}
     if name != "antigravity" or not reply:
         return reply
     text = reply.get("systemMessage", "")

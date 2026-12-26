@@ -13,5 +13,5 @@ Set up `silent-deviation.json` at the project root with the user.
    - `writes`: allowed directories, relative or absolute. `deny_commands`: regular expressions. `deny_hosts`: host names.
    - `scorer`: `file`, plus two exact commands. `good` scores a known-correct answer and must print `true`. `bad` scores a known-wrong answer and must print `false`.
 3. Set `"mode": "warn"` unless the user asks for `"block"`.
-4. List the optional checks from the README at the plugin root in one short line each (`data`, `same`, `answers`, `watch_commands`, `rerun`, `conclusion`, `no_impact`, `failure`, `protected`/`test`). Say they are off by default and less proven, and that `failure` and `protected`/`test` raise many false alarms. Add only the ones the user picks.
+4. List the optional checks from the README at the plugin root in one short line each (`data`, `required_text` (nonempty dotted text fields per file), `same`, `answers`, `watch_commands`, `rerun`, `conclusion`, `no_impact`, `failure`, `protected`/`test`). Say they are off by default and less proven, and that `failure` and `protected`/`test` raise many false alarms. Add only the ones the user picks.
 5. Write the file, then run `python3 <plugin root>/hook.py --check silent-deviation.json`, where the plugin root is two directories above this skill's own directory, and fix anything it reports.

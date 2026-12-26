@@ -217,7 +217,7 @@ def assess(root, p, event, history, now):
                                            permissionDecisionReason=" / ".join(deny))
     if warn:
         reply["systemMessage"] = "silent-deviation " + " / ".join(warn)
-        if kind != "Stop":
+        if kind != "Stop" and not deny:
             reply["hookSpecificOutput"] = dict(hookEventName=kind, additionalContext=reply["systemMessage"])
     return row, reply
 
@@ -250,7 +250,7 @@ def problems(p):
 
 def run():
     raw_event = json.load(sys.stdin)
-    name = host(raw_event)
+    name = "dsh" if sys.argv[1:] == ["--dsh"] else host(raw_event)
     root = project(raw_event, name)
     rules = root / "silent-deviation.json"
     if not rules.exists():

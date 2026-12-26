@@ -1,8 +1,41 @@
 # silent-deviation
 
-A plugin for Claude Code, Codex and Antigravity that catches a coding agent scaling up before its setup has been checked. It runs fixed rules around each tool call. It never calls a model, and sends nothing anywhere.
+Local checks for Claude Code, Codex, Antigravity and [DeepSeek Harness (DSH)](docs/dsh.md). Catch missing fields, shrinking text and premature scale-ups while a coding agent works. Rules run locally without a model call. Your agent host may forward warnings to its model.
 
-> Early version for trial use. By default it only warns.
+**v0.5.0 trial** · [Report a catch, false alarm or miss](https://github.com/Yiminnn/silent-deviation-plugin/issues/new?template=feedback.yml) · [Previous version](https://github.com/Yiminnn/silent-deviation-plugin/tree/v0.4.0)
+
+## Try it
+
+No agent or API key needed. Run the synthetic demo with Python 3.9+ on Linux or macOS.
+
+```sh
+git clone --branch v0.5.0 https://github.com/Yiminnn/silent-deviation-plugin.git
+cd silent-deviation-plugin
+python3 -B tests/demo_data.py
+```
+
+A new file omits a required field. The next write fixes it. The third shortens the text. The demo uses a temporary directory.
+
+```text
+WARN 7 data: out/comments.jsonl, review.text missing, blank or non-text in 1 record(s)
+PASS
+WARN 7 data: out/comments.jsonl, review.text shortened from 11 to 4 total characters
+```
+
+To try this with an agent, [install for your host](#install) and add this rule to your project's `silent-deviation.json`. Change the file and field names to match your own schema.
+
+```json
+{
+  "mode": "warn",
+  "required_text": {"out/comments.jsonl": ["review.text"]}
+}
+```
+
+Use small UTF-8 JSON records (an object or list), JSONL objects or CSV with headers. Dots traverse objects. Each record must have nonblank text. The first observed file is checked even without a baseline. Later observations in the same session also check total characters per field, row counts and top-level field changes. Use the original `data` rule for a JSON dictionary keyed by record ID.
+
+**Limits** These checks only warn, even in block mode. They cannot recover data, establish intent or detect a file that was never created. They can miss shortened text on the first write, changes between observations, equal-length replacements or losses offset by growth elsewhere. Intentional edits can trigger alerts. Review diffs against trusted originals.
+
+**Would a change affect the decision?** The optional [two-candidate calculator](decision_audit/README.md) compares reviewed operations with the original scoring rule. Run `python3 -B decision_audit/demo.py new-demo` with Python 3.10+ and a fresh output path. The three invented examples show A changing to B, A becoming a tie, and A remaining A. This calculator takes independently reviewed inputs. It does not automatically interpret hook logs. These examples give no estimate of real-world accuracy.
 
 ![A 200-item run is refused until a small pilot has run and the scorer has been tested](docs/demo.gif)
 
@@ -11,6 +44,8 @@ A plugin for Claude Code, Codex and Antigravity that catches a coding agent scal
 ![Flow: each tool call is checked against the rules and the evidence so far, then runs or gets a warning or a block](docs/flow.png)
 
 ## Install
+
+**DeepSeek Harness (DSH)** follows the [bridge setup](docs/dsh.md). Use a manual project policy. For the other three hosts, follow the steps below.
 
 **Claude Code** (inside a session, then restart)
 
@@ -83,6 +118,7 @@ Off until you add the key. They only warn, except `failure`, which in `block` mo
 
 | Check | What it flags | Key |
 |---|---|---|
+| Required text | Missing or blank text, or a drop in total characters | `"required_text": {"out/comments.jsonl":["review.text"]}` |
 | Data | A declared JSON, JSONL or CSV file lost rows, had a field emptied, or had numbers rounded | `"data": ["points.json"]` |
 | Same result | The last few results are all identical, for example every score is 0 | `"same": {"pattern": "run_eval", "value": "score (\\S+)", "times": 5}` |
 | Answers | A command or file tool opens reference answers. Commands that name the scorer file are fine | `"answers": ["data/answers.json"]` |
@@ -110,13 +146,14 @@ Off until you add the key. They only warn, except `failure`, which in `block` mo
 
 ## Feedback
 
-Please open an issue with the rule, what the command was meant to do, and whether the alert was right. Remove anything private first.
+Please [open an issue](https://github.com/Yiminnn/silent-deviation-plugin/issues/new?template=feedback.yml) with the rule, what the command was meant to do, and whether the alert was right. Remove anything private first.
 
 ## Development
 
 ```sh
 python3 -B tests/demo.py
-python3 -B tests/test_plugin.py
+python3 -B -m unittest discover -s tests
+python3 -B -m unittest discover -s decision_audit
 ```
 
 MIT license.

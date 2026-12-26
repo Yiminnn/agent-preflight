@@ -7,7 +7,7 @@
     {
       "name": "silent-deviation",
       "source": "./",
-      "description": "Budget, model, path and scorer checks before an agent scales up."
+      "description": "Local data, budget, model, path and scorer checks."
     }
   ]
 }

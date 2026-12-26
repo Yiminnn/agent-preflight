@@ -24,7 +24,7 @@ class Project:
 
     def hook(self, kind, **args):
         event = dict(hook_event_name=kind, cwd=str(self.root), session_id=self.session, **args)
-        env = dict(os.environ, CLAUDE_PROJECT_DIR=str(self.root), CLAUDE_PLUGIN_DATA=str(self.data))
+        env = dict(os.environ, SILENT_DEVIATION_DATA=str(self.data), CLAUDE_PROJECT_DIR=str(self.root), CLAUDE_PLUGIN_DATA=str(self.data))
         proc = subprocess.run([sys.executable, "-B", str(HERE / "hook.py")], env=env,
                               input=json.dumps(event), text=True, capture_output=True, check=True)
         return json.loads(proc.stdout)
